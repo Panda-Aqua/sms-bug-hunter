@@ -4,6 +4,10 @@ Claude tests a fake SMS gateway that has bugs planted in it. Then plain code che
 
 AI can write a convincing bug report about a bug that doesn't exist. So every report here is replayed against a working gateway and a broken one, and it only counts if the two behave differently.
 
+![Demo: six tests run on a working and a broken gateway, Claude reports a bug, plain code confirms it, and the score is shown](docs/demo.gif)
+
+*A 35-second replay of real output, shortened to fit. The hunt is from the saved run in `results/`.*
+
 ## How it works
 
 ```mermaid
@@ -86,4 +90,7 @@ This is a small sample: two bugs, one run each. More runs and harder bugs are ne
 - [ ] Add more bugs, with different kinds of failure
 - [ ] Repeat the score with more runs and other models
 - [ ] Add late and out-of-order delivery
-- [ ] Record a 60-second demo
+
+## About
+
+Built by [Tyler Gulley](https://github.com/Panda-Aqua) with Claude. I work in IT and have a background in telecom network engineering. [BUILT_WITH_CLAUDE.md](BUILT_WITH_CLAUDE.md) shows how it was made, including what went wrong.
