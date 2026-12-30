@@ -53,9 +53,17 @@ Claude Code can open the source files and see the answers, so use it to explore 
 
 ## Results
 
-No measured score yet. `python -m smslab score` runs repeated hunts where Claude can't see the source code, and its numbers will go here, misses included.
+Claude Sonnet 5.6, one run per gateway, December 29, 2026:
 
-In two early hunts with Claude Code, it found both planted bugs, and replaying its steps confirmed them. That's one try per bug, with the source files within reach, so it's an example and not a score. Details are in [BUILT_WITH_CLAUDE.md](BUILT_WITH_CLAUDE.md).
+| Gateway | Claude's reports | False alarms | Tool calls |
+|---|---|---|---|
+| Working, no bug | None, as it should be | 0 | 84 |
+| bug-01 | Found it | 0 | 103 |
+| bug-02 | Found it | 0 | 78 |
+
+**Caught 2 of 2 planted bugs, with 0 false alarms in 3 runs.** Claude could only use the tools, not read the source code. The full reports are in [results/2026-12-30-030655.json](results/2026-12-30-030655.json) (file names use UTC time).
+
+This is a small sample: two bugs, one run each. More runs and harder bugs are next.
 
 ## What's in here
 
@@ -76,6 +84,6 @@ In two early hunts with Claude Code, it found both planted bugs, and replaying i
 ## Next
 
 - [ ] Add more bugs, with different kinds of failure
-- [ ] Publish results across several runs and models
+- [ ] Repeat the score with more runs and other models
 - [ ] Add late and out-of-order delivery
 - [ ] Record a 60-second demo

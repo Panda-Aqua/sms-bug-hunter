@@ -8,6 +8,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from anthropic import APIError, AsyncAnthropic
+
 from .agent import DEFAULT_MODEL, hunt
 from .cases import run_cases
 from .gateway import BUGS, Gateway
@@ -23,11 +25,15 @@ def demo() -> None:
 
 
 def make_client():
-    if not os.environ.get("ANTHROPIC_API_KEY"):
+    # Pasting with Ctrl+V into a hidden prompt can add an invisible character, which
+    # the API answers with a bare "400" that doesn't mention the key.
+    raw = os.environ.get("ANTHROPIC_API_KEY", "")
+    key = "".join(c for c in raw if c.isprintable()).strip()
+    if not key:
         sys.exit("Set ANTHROPIC_API_KEY first, or use Claude Code instead (see README.md).")
-    from anthropic import AsyncAnthropic
-
-    return AsyncAnthropic()
+    if not key.startswith("sk-ant-"):
+        sys.exit("ANTHROPIC_API_KEY doesn't look like a Claude API key. Copy it again and retry.")
+    return AsyncAnthropic(api_key=key)
 
 
 async def run_hunt(bug: str | None, model: str) -> None:
@@ -84,10 +90,14 @@ def main() -> None:
 
     if args.command == "demo":
         demo()
-    elif args.command == "hunt":
-        asyncio.run(run_hunt(None if args.bug == "none" else args.bug, args.model))
-    else:
-        asyncio.run(run_score(args.runs, args.model))
+        return
+    try:
+        if args.command == "hunt":
+            asyncio.run(run_hunt(None if args.bug == "none" else args.bug, args.model))
+        else:
+            asyncio.run(run_score(args.runs, args.model))
+    except APIError as error:
+        sys.exit(f"The Claude API returned an error, so nothing was saved: {error}")
 
 
 if __name__ == "__main__":

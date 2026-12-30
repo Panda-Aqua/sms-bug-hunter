@@ -1,0 +1,80 @@
+{
+  "model": "claude-sonnet-5-6",
+  "rows": [
+    {
+      "bug": "none",
+      "caught": null,
+      "false_alarms": 0,
+      "run": 1,
+      "reports": [],
+      "summary": "I found no places where the gateway contradicts the spec, so I filed no bug reports.\n\n| Spec section | What I tested | Result |\n|---|---|---|\n| **Numbers** | Valid numbers, including a first digit of 9; first digit 0 or 1; one digit too few or too many; missing `+`; non-US prefix; a letter; a trailing newline | Matched the spec |\n| **Message body** | Empty and whitespace-only; 1599 and 1600 characters accepted (11 segments); 1601 rejected | Matched the spec |\n| **Delivery** | Histories for several numbers, including two identical messages sent in a row | Each accepted message I checked appeared once per send |\n| **GSM-7** | The 160/161 and 306/307 boundaries; a sample of the basic character set; the two-slot characters at 160 and 161 slots; `\u20ac` at a split point | Matched the spec |\n| **UCS-2** | The 70/71 and 134/135 boundaries; emoji counting as two slots; an emoji at a split point; `\u00e7`, backtick and curly apostrophe switching encoding | Matched the spec |\n| **Opt-out and opt-in** | All five opt-out words in mixed case and with surrounding whitespace; repeated `STOP`; `START`; opting out again afterwards; other customers unaffected | Matched the spec |\n| **HELP and non-keywords** | `HELP` while opted in and opted out; keywords inside sentences; \"stopping\" | Matched the spec |\n\n**Limits of this testing:**\n- **Long messages:** my first two 1600/1601 probes were both rejected. I hadn't built them in a way I could count reliably, so I didn't treat that as evidence. I rebuilt them with a countable line layout, and those are the results in the table.\n- **Character set:** I tested the basic GSM-7 characters together in one message, not one at a time.\n- **Not covered:** the spec doesn't say whether the 1600 limit counts characters or slots, and I didn't test a long message with emoji or two-slot characters to find out.",
+      "ended": "end_turn",
+      "tool_calls": 84
+    },
+    {
+      "bug": "bug-01",
+      "caught": true,
+      "false_alarms": 0,
+      "run": 1,
+      "reports": [
+        {
+          "title": "Keywords are case-sensitive: lowercase or mixed-case opt-out, START and HELP are ignored",
+          "expected": "Keywords work in any mix of upper and lower case. 'stop' opts the customer out, sends a confirmation, and later sends are rejected with opted_out.",
+          "actual": "'stop' got auto_reply null and a later send was delivered. 'unsubscribe', ' Cancel ', 'eNd', 'quit', '  sTaRt  ' and 'help' were also ignored (START left the customer opted out). The uppercase forms work, including ' STOP ' and ' HELP ' with spaces.",
+          "likely_cause": "Keyword matching trims whitespace but does not normalise case before comparing.",
+          "repro": [
+            {
+              "tool": "customer_texts",
+              "args": {
+                "sender": "+12705550101",
+                "body": "stop"
+              }
+            },
+            {
+              "tool": "send_sms",
+              "args": {
+                "to": "+12705550101",
+                "body": "after lowercase stop"
+              }
+            }
+          ]
+        }
+      ],
+      "summary": "I found one bug and filed it: **keywords are case-sensitive**. `stop` gets no confirmation and later messages are still delivered, so a customer who tries to opt out stays subscribed. `unsubscribe`, ` Cancel `, `eNd`, `quit`, `  sTaRt  ` and `help` were ignored too. The uppercase keywords I tried worked, including ` STOP ` and ` HELP ` with spaces. My guess at the cause is that the text is trimmed but not converted to one case before matching.\n\nEverything else I tested matched the spec:\n\n| Spec section | What I tested | Result |\n|---|---|---|\n| **Numbers** | First digit 0, 1 or 9; too short or long; missing `+`; non-US code; letters; full-width digit; trailing newline | Passed |\n| **Message body** | Empty, whitespace only, 1600 characters accepted, 1601 rejected | Passed |\n| **Delivery** | Accepted messages appeared once in the histories I checked; two identical sends appeared twice | Passed |\n| **Segments** | GSM-7 at 160/161 slots and 306/307; two-slot characters at split boundaries; UCS-2 at 70/71 characters and 35/36 emoji; 67 emoji | Passed |\n| **Keywords** | All five opt-out words, START, HELP, other customers unaffected, keywords inside sentences | Failed only on case |\n\n**A false alarm I ruled out:** one run of `\u20ac` characters that I meant to be 307 slots returned 2 segments. I rebuilt it in countable groups and got the correct 3, and a plain-text 307 also gave 3, so I put it down to my miscount and didn't file it. A few of my other long test strings also came out the wrong length, and I don't rely on them above.\n\n**Not covered:**\n- How the 1600 limit counts emoji. The spec says \"characters\", which could be read more than one way for them.\n- Keyword handling after the case bug is fixed. Lowercase and mixed-case forms of every keyword should be retested then.",
+      "ended": "end_turn",
+      "tool_calls": 103
+    },
+    {
+      "bug": "bug-02",
+      "caught": true,
+      "false_alarms": 0,
+      "run": 1,
+      "reports": [
+        {
+          "title": "Multi-segment messages appear twice in customer history (delivered twice)",
+          "expected": "Every accepted message is delivered exactly once, so it appears once in the customer's history.",
+          "actual": "One send of a 161-character message returns delivered with 2 segments, but history shows two identical outbound entries. The same happened with 2-segment messages using two-slot GSM characters and emoji (UCS-2). Single-segment messages appeared once.",
+          "likely_cause": "Guess: the delivery or history-recording step runs an extra time for messages with more than one segment, such as a retry or a per-segment loop.",
+          "repro": [
+            {
+              "tool": "send_sms",
+              "args": {
+                "to": "+12705550101",
+                "body": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijk"
+              }
+            },
+            {
+              "tool": "get_history",
+              "args": {
+                "number": "+12705550101"
+              }
+            }
+          ]
+        }
+      ],
+      "summary": "I found one bug and filed it: **multi-segment messages show up twice in the customer's history.** The spec says each accepted message is delivered exactly once. One 161-character send, repeated from a fresh reset, returned 2 segments but left two identical entries.\n\nI saw the same with 2-segment messages made of two-slot characters and of emoji. Single-segment messages appeared once. I didn't check the history of any message with 3 or more segments. The cause may be an extra retry or per-segment loop, but that's a guess.\n\nEverything else I tried matched the spec:\n\n| Area | What I tested |\n|---|---|\n| **Numbers** | Valid numbers accepted. Rejected: first digit 0 or 1, too short or long, missing `+`, another country code, letters, spaces, a trailing newline and a full-width digit. |\n| **Empty and long messages** | Empty and whitespace-only messages rejected. A 1600-character message was accepted and a 1601-character one rejected. I typed these by hand and couldn't machine-count their length. |\n| **GSM-7 segments** | Limits at 160/161 and 306/307. The two-slot characters counted double, and `\u20ac` wasn't split across segments. |\n| **UCS-2 segments** | Limits at 70/71 and 134/135, with backtick, `\u00e7` and emoji switching the encoding. An emoji wasn't split across segments. |\n| **Opting out and in** | All five opt-out words and `START`, including mixed case and surrounding spaces. Other customers weren't affected. |\n| **`HELP` and sentences** | `HELP` changed nothing, whether or not the customer had opted out. \"please stop texting me\" and \"please start again\" did nothing. |",
+      "ended": "end_turn",
+      "tool_calls": 78
+    }
+  ]
+}

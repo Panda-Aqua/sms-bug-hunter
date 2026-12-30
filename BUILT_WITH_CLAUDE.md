@@ -24,3 +24,12 @@ Claude wrote the code, tests and docs, including the first draft of this log. I 
 - **Check:** its steps and its table of message sizes were replayed on the broken gateway and a working one. The report is real.
 - **Correction:** Claude had put the first hunt in the README as a results table. That broke this project's own rule that results come only from `score`, so the table was removed and the hunts are recorded here.
 - **Limit:** one try per bug. A real score needs repeated runs.
+
+## 2026-12-29: first measured score
+- **Asked for:** a real score through the Claude API, where Claude can't open the source code.
+- **What went wrong:** the first try stopped with a bare "400" error that didn't say why.
+- **Likely cause:** pasting the API key into a hidden prompt added an invisible character. The same error came back when that was tried with a fake key.
+- **Fix:** the program now removes hidden characters and gives a clear message when a key looks wrong. Tests cover both.
+- **Result:** 2 of 2 planted bugs caught, with no false alarms in 3 runs. Every report was replayed again from the saved file and matched.
+- **Worth noting:** in the bug-01 run, a segment count looked wrong to Claude. It rebuilt the message, decided it had miscounted, and didn't report it.
+- **Limit:** one run per gateway is a small sample.
